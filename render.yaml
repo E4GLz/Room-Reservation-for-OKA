@@ -12,10 +12,15 @@
 # 15 minutes idle. Plan names are resource-based (<cpu>c-<memory>), not the
 # old starter/standard names.
 #
-# If the service restarts with out-of-memory errors, move the web service up
-# to 1c-2g. Current usage is small — 19 MB of data, ~5,900 reservations — but
-# the dashboard and reports endpoints load the full reservation set into
-# memory to compute their aggregates, so headroom is worth watching.
+# The web service must stay on a paid instance for a second reason beyond
+# uptime: it runs the reminder scheduler in process (lib/reminder-scheduler.ts).
+# A free instance sleeps after 15 minutes idle and the timer sleeps with it, so
+# meeting reminders would only fire while someone happened to be on the site.
+#
+# If the service restarts with out-of-memory errors, move the web service up to
+# 1c-2g. The dashboard and reports endpoints load the full reservation set into
+# memory to compute their aggregates, so headroom is worth watching as the
+# booking history grows.
 
 databases:
   - name: oka-reservation-db
@@ -30,8 +35,8 @@ databases:
     # Render's internal network. That is the safe default and should stay this
     # way in normal operation.
     #
-    # To load the existing 6,019 rows you must open it briefly: in the Render
-    # dashboard add your current public IP to this allow list, run
+    # To load a backup you must open it briefly: in the Render dashboard add
+    # your current public IP to this allow list, run
     #   node scripts/restore-db.js <backupDir> --yes
     # against the database's EXTERNAL connection string, then remove the entry.
     ipAllowList: []
@@ -63,6 +68,15 @@ services:
 
       - key: NODE_ENV
         value: production
+
+      # Reminder scheduler controls. Both are optional — left unset, the app
+      # checks for upcoming meetings every 15 minutes. Uncomment the first to
+      # stop it; do that before scaling past one instance, and drive
+      # /api/notifications/upcoming-reminders from an external cron instead.
+      # - key: REMINDER_SCHEDULER
+      #   value: "off"
+      # - key: REMINDER_INTERVAL_MINUTES
+      #   value: "15"
 
       # Set these in the dashboard. Use a REAL address for ADMIN_EMAIL: the
       # account seeded from it receives approval and reminder mail, and the
