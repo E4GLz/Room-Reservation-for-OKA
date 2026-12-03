@@ -13,6 +13,8 @@ import { extractFlattenedFormError, readErrorMessage } from "@/lib/client-errors
 import { WEEKDAY_OPTIONS } from "@/lib/constants";
 import type { AppSettingsRecord, SettingsFormValues } from "@/lib/types";
 
+type EmailTestResult = { ok: boolean; message: string; hint?: string | null };
+
 function mapInitialValues(settings: AppSettingsRecord): SettingsFormValues {
   return {
     siteTitle: settings.siteTitle,
@@ -36,6 +38,18 @@ export function SettingsPage({ settings }: { settings: AppSettingsRecord }) {
   const [form, setForm] = useState<SettingsFormValues>(() => mapInitialValues(settings));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [emailResult, setEmailResult] = useState<EmailTestResult | null>(null);
+
+  // This has to run before the admin check below returns early. A hook that is
+  // skipped on some renders breaks the Rules of Hooks and throws as soon as the
+  // role changes without a full reload.
+  useEffect(() => {
+    setForm(mapInitialValues(settings));
+    setError("");
+    setSaving(false);
+  }, [settings]);
+
   const reminderOptions = [
     { value: 1, label: "1 hour before" },
     { value: 2, label: "2 hours before" },
@@ -49,11 +63,36 @@ export function SettingsPage({ settings }: { settings: AppSettingsRecord }) {
     return <StatePanel title={t("Admin access required")} message={t("Only admin users can update booking settings.")} />;
   }
 
-  useEffect(() => {
-    setForm(mapInitialValues(settings));
-    setError("");
-    setSaving(false);
-  }, [settings]);
+  async function handleTestEmail() {
+    setTestingEmail(true);
+    setEmailResult(null);
+
+    try {
+      const response = await fetch("/api/notifications/test-email", { method: "POST" });
+      const payload = await response.json().catch(() => null);
+
+      if (response.ok && payload?.ok) {
+        setEmailResult({
+          ok: true,
+          message: `${t("Test email sent to")} ${payload.recipient}. ${t("Check the inbox, and the spam folder if it does not appear.")}`
+        });
+      } else {
+        setEmailResult({
+          ok: false,
+          message: payload?.error ?? payload?.message ?? t("The test email could not be sent."),
+          hint: payload?.hint ?? null
+        });
+      }
+    } catch (testError) {
+      setEmailResult({
+        ok: false,
+        message: testError instanceof Error ? testError.message : t("The test email could not be sent."),
+        hint: null
+      });
+    } finally {
+      setTestingEmail(false);
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -230,6 +269,47 @@ export function SettingsPage({ settings }: { settings: AppSettingsRecord }) {
             </Button>
           </div>
         </form>
+      </Card>
+
+      <Card>
+        <div className="space-y-4">
+          <div>
+            <h3 className="text-lg font-semibold text-slate-950">{t("Email notifications")}</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              {t(
+                "Approval requests, room change notices, and meeting reminders are delivered by email. Send a test message to confirm the mail server is reachable."
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              className="dark-mode-white-button"
+              disabled={testingEmail}
+              onClick={handleTestEmail}
+            >
+              {testingEmail ? t("Sending...") : t("Send test email")}
+            </Button>
+            <span className="text-xs text-slate-500">
+              {t("The test message goes to your own address:")} {user.email}
+            </span>
+          </div>
+
+          {emailResult ? (
+            <div
+              className={
+                emailResult.ok
+                  ? "rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+                  : "rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700"
+              }
+            >
+              <p>{emailResult.message}</p>
+              {emailResult.hint ? <p className="mt-2 text-xs opacity-90">{emailResult.hint}</p> : null}
+            </div>
+          ) : null}
+        </div>
       </Card>
     </div>
   );

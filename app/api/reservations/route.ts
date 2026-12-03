@@ -287,8 +287,11 @@ export async function POST(request: Request) {
         reservation: serializedFresh,
         manager: validation.manager
       });
-    } catch {
-      // Do not fail reservation creation if email delivery is unavailable.
+    } catch (emailError) {
+      // Reservation creation must not fail just because mail is unavailable,
+      // but the failure still has to reach the server log. Swallowing it
+      // silently is how a broken SMTP setup goes unnoticed for weeks.
+      console.error("Manager approval email could not be sent.", emailError);
     }
   }
 
