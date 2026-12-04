@@ -44,11 +44,7 @@ databases:
     # script against the database's EXTERNAL connection string, then set this
     # back to `ipAllowList: []` and push again.
     #
-    # TEMPORARY — open for the one-time historical import of RoomUseTracker.xlsx.
-    # REVERT TO `ipAllowList: []` once the import is verified.
-    ipAllowList:
-      - source: 94.77.199.18/32
-        description: temporary - historical import, remove when done
+    ipAllowList: []
 
 services:
   - type: web
