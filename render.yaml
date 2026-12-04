@@ -35,11 +35,20 @@ databases:
     # Render's internal network. That is the safe default and should stay this
     # way in normal operation.
     #
-    # To load a backup you must open it briefly: in the Render dashboard add
-    # your current public IP to this allow list, run
-    #   node scripts/restore-db.js <backupDir> --yes
-    # against the database's EXTERNAL connection string, then remove the entry.
-    ipAllowList: []
+    # Change it HERE, not in the dashboard. While this list is set in the
+    # blueprint the dashboard offers no Access Control section to edit, and it
+    # hides the external connection string along with it.
+    #
+    # To open the database briefly (restoring a backup, a bulk import): add your
+    # current public IP below, push, wait for the blueprint to sync, run the
+    # script against the database's EXTERNAL connection string, then set this
+    # back to `ipAllowList: []` and push again.
+    #
+    # TEMPORARY — open for the one-time historical import of RoomUseTracker.xlsx.
+    # REVERT TO `ipAllowList: []` once the import is verified.
+    ipAllowList:
+      - source: 94.77.199.18/32
+        description: temporary - historical import, remove when done
 
 services:
   - type: web
