@@ -35,14 +35,26 @@ databases:
     # Render's internal network. That is the safe default and should stay this
     # way in normal operation.
     #
-    # Change it HERE, not in the dashboard. While this list is set in the
-    # blueprint the dashboard offers no Access Control section to edit, and it
-    # hides the external connection string along with it.
+    # This field is authoritative and a blueprint sync does apply it to an
+    # existing database — verified 2026-12-04, opening and closing the list both
+    # took effect within a couple of minutes of the push.
+    #
+    # To see the live state in the dashboard: the database > Info > scroll to
+    # Networking > "PostgreSQL Inbound IP Rules". That table mirrors this list.
+    # It is NOT called "Access Control" — that is the old name, and looking for
+    # it is a dead end. The separate table above it ("Affected by: Workspace",
+    # showing 0.0.0.0/0 "everywhere") is a workspace rule covering services; it
+    # does not open the database.
     #
     # To open the database briefly (restoring a backup, a bulk import): add your
     # current public IP below, push, wait for the blueprint to sync, run the
     # script against the database's EXTERNAL connection string, then set this
     # back to `ipAllowList: []` and push again.
+    #
+    # DO NOT verify the closure with a bare TCP connect to port 5432. Render's
+    # edge completes that handshake whether or not the rule admits you, so the
+    # port looks open long after access is gone. Verify by actually running a
+    # query: when blocked it fails with "Server has closed the connection".
     #
     ipAllowList: []
 
